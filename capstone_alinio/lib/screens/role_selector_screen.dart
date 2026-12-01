@@ -25,21 +25,29 @@ class RoleSelectorScreen extends StatelessWidget {
               ElevatedButton.icon(
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const TeacherDashboardScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const TeacherDashboardScreen(),
+                  ),
                 ),
                 icon: const Icon(Icons.co_present),
                 label: const Text('Teacher Portal (Generate QR)'),
-                style: ElevatedButton.styleFrom(padding: const EdgeInsets.all(16)),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.all(16),
+                ),
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const StudentScannerScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const StudentScannerScreen(),
+                  ),
                 ),
                 icon: const Icon(Icons.qr_code_scanner),
                 label: const Text('Student Scanner (Scan QR)'),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(16)),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.all(16),
+                ),
               ),
             ],
           ),

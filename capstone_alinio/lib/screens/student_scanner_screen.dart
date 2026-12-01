@@ -3,6 +3,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:capstone_alinio/data/dummy_data.dart';
 import 'package:capstone_alinio/models/student_model.dart';
 import 'package:capstone_alinio/models/attendance_model.dart';
+import 'package:capstone_alinio/services/firebase_service.dart';
 
 class StudentScannerScreen extends StatefulWidget {
   const StudentScannerScreen({super.key});
@@ -14,15 +15,36 @@ class StudentScannerScreen extends StatefulWidget {
 class _StudentScannerScreenState extends State<StudentScannerScreen> {
   Student? _selectedStudent;
   final MobileScannerController _controller = MobileScannerController();
+  bool _isSaving = false;
+  bool _isScanningLocked = false;
 
   @override
   void initState() {
     super.initState();
     _selectedStudent = dummyStudents.first;
+    _syncFromFirebase();
   }
 
-  void _markAttendance(String status) {
-    if (!AppStateData.isSessionActive) {
+  Future<void> _syncFromFirebase() async {
+    try {
+      final isActive = await FirebaseService.fetchSessionStatus();
+      final records = await FirebaseService.fetchAttendanceRecords();
+      if (!mounted) return;
+      setState(() {
+        AppStateData.isSessionActive = isActive;
+        AppStateData.liveAttendanceList = records;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _markAttendance(String status, {String? scannedToken}) async {
+    if (_isSaving) return;
+
+    final isActive = await FirebaseService.fetchSessionStatus();
+    if (!mounted) return;
+    setState(() => AppStateData.isSessionActive = isActive);
+
+    if (!isActive) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -33,44 +55,79 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
       return;
     }
 
+    if (scannedToken != null &&
+        scannedToken.trim().isNotEmpty &&
+        scannedToken.trim() != AppStateData.activeQrToken) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invalid or expired QR token.')),
+      );
+      return;
+    }
+
     if (_selectedStudent == null) return;
 
-    // Check if student is already in the list
-    final existingIndex = AppStateData.liveAttendanceList.indexWhere(
-      (record) => record.studentId == _selectedStudent!.studentId,
-    );
+    setState(() => _isSaving = true);
 
-    setState(() {
+    try {
+      final existingIndex = AppStateData.liveAttendanceList.indexWhere(
+        (record) => record.studentId == _selectedStudent!.studentId,
+      );
+      final nowTime = TimeOfDay.now().format(context);
+
       if (existingIndex != -1) {
-        // Update existing record status if already logged
-        AppStateData.liveAttendanceList[existingIndex] = AttendanceRecord(
-          attendanceId:
-              AppStateData.liveAttendanceList[existingIndex].attendanceId,
+        final existingRecord = AppStateData.liveAttendanceList[existingIndex];
+        await FirebaseService.updateAttendanceStatus(
+          existingRecord.attendanceId,
+          status,
+          nowTime,
+        );
+      } else {
+        final newRecord = AttendanceRecord(
+          attendanceId: DateTime.now().millisecondsSinceEpoch.toString(),
           sessionId: "sess_csit284_g01",
           studentId: _selectedStudent!.studentId,
           studentName: _selectedStudent!.name,
           status: status,
-          scannedAt: TimeOfDay.now().format(context),
+          scannedAt: nowTime,
         );
-      } else {
-        // Add new record to the top of the feed
-        AppStateData.liveAttendanceList.insert(
-          0,
-          AttendanceRecord(
-            attendanceId: DateTime.now().millisecondsSinceEpoch.toString(),
-            sessionId: "sess_csit284_g01",
-            studentId: _selectedStudent!.studentId,
-            studentName: _selectedStudent!.name,
-            status: status,
-            scannedAt: TimeOfDay.now().format(context),
-          ),
-        );
+        await FirebaseService.addAttendanceRecord(newRecord);
       }
-    });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${_selectedStudent?.name} marked as $status!')),
-    );
+      final updatedRecords = await FirebaseService.fetchAttendanceRecords();
+      if (!mounted) return;
+      setState(() {
+        AppStateData.liveAttendanceList = updatedRecords;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${_selectedStudent!.name} marked as $status!')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to sync attendance: $e')));
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
+  }
+
+  Future<void> _handleBarcodeDetect(BarcodeCapture capture) async {
+    if (_isScanningLocked || _isSaving) return;
+    for (final barcode in capture.barcodes) {
+      final code = barcode.rawValue;
+      if (code != null && code.isNotEmpty) {
+        _isScanningLocked = true;
+        await _markAttendance("Present", scannedToken: code);
+        await Future.delayed(const Duration(seconds: 2));
+        if (mounted) {
+          _isScanningLocked = false;
+        }
+        break;
+      }
+    }
   }
 
   @override
@@ -80,13 +137,20 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
         .length;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Student Scanner & Attendance Log')),
+      appBar: AppBar(
+        title: const Text('Student Scanner & Attendance Log'),
+        actions: [
+          IconButton(
+            onPressed: _syncFromFirebase,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Student Selector Dropdown
             const Text(
               'Select Student Profile (Testing Mode):',
               style: TextStyle(fontWeight: FontWeight.bold),
@@ -114,8 +178,6 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
               },
             ),
             const SizedBox(height: 12),
-
-            // Camera Scanner Box
             SizedBox(
               height: 180,
               child: ClipRRect(
@@ -124,15 +186,7 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
                   children: [
                     MobileScanner(
                       controller: _controller,
-                      onDetect: (capture) {
-                        final List<Barcode> barcodes = capture.barcodes;
-                        for (final barcode in barcodes) {
-                          if (barcode.rawValue != null) {
-                            _markAttendance("Present");
-                            break;
-                          }
-                        }
-                      },
+                      onDetect: _handleBarcodeDetect,
                     ),
                     Center(
                       child: Container(
@@ -149,13 +203,13 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
               ),
             ),
             const SizedBox(height: 10),
-
-            // Side-by-Side Action Buttons (Simulate Present & Mark Absent)
             Row(
               children: [
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: () => _markAttendance("Present"),
+                    onPressed: _isSaving
+                        ? null
+                        : () => _markAttendance("Present"),
                     icon: const Icon(Icons.check_circle, size: 18),
                     label: const Text('Simulate Present'),
                     style: ElevatedButton.styleFrom(
@@ -168,7 +222,9 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: () => _markAttendance("Absent"),
+                    onPressed: _isSaving
+                        ? null
+                        : () => _markAttendance("Absent"),
                     icon: const Icon(Icons.cancel, size: 18),
                     label: const Text('Mark Absent'),
                     style: ElevatedButton.styleFrom(
@@ -181,8 +237,6 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
               ],
             ),
             const SizedBox(height: 14),
-
-            // Real-Time Feed Header & Count
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -203,8 +257,6 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
               ],
             ),
             const Divider(),
-
-            // Real-Time Feed List
             Expanded(
               child: AppStateData.liveAttendanceList.isEmpty
                   ? const Center(
