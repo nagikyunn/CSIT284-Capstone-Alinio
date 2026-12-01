@@ -14,4 +14,25 @@ class AttendanceRecord {
     required this.status,
     required this.scannedAt,
   });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'sessionId': sessionId,
+      'studentId': studentId,
+      'studentName': studentName,
+      'status': status,
+      'scannedAt': scannedAt,
+    };
+  }
+
+  factory AttendanceRecord.fromJson(String id, Map<dynamic, dynamic> json) {
+    return AttendanceRecord(
+      attendanceId: id,
+      sessionId: json['sessionId'] ?? 'sess_csit284_g01',
+      studentId: json['studentId'] ?? '',
+      studentName: json['studentName'] ?? '',
+      status: json['status'] ?? 'Present',
+      scannedAt: json['scannedAt'] ?? '',
+    );
+  }
 }
