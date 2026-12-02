@@ -130,58 +130,89 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
     }
   }
 
+  Color _statusColor(String status) {
+    if (status == 'Present') return const Color(0xFF15803D);
+    if (status == 'Late') return const Color(0xFFB45309);
+    return const Color(0xFFB91C1C);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final presentCount = AppStateData.liveAttendanceList
         .where((r) => r.status == "Present")
         .length;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Student Scanner & Attendance Log'),
+        title: const Text('Student Scanner'),
         actions: [
           IconButton(
             onPressed: _syncFromFirebase,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Select Student Profile (Testing Mode):',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 6),
-            DropdownButtonFormField<Student>(
-              value: _selectedStudent,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Student Profile (Testing Mode)',
+                      style: textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF334155),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<Student>(
+                      initialValue: _selectedStudent,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(
+                          Icons.person_outline_rounded,
+                          color: Color(0xFF334155),
+                        ),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                      items: dummyStudents.map((student) {
+                        return DropdownMenuItem(
+                          value: student,
+                          child: Text('${student.name} (${student.studentId})'),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        setState(() {
+                          _selectedStudent = val;
+                        });
+                      },
+                    ),
+                  ],
                 ),
               ),
-              items: dummyStudents.map((student) {
-                return DropdownMenuItem(
-                  value: student,
-                  child: Text('${student.name} (${student.studentId})'),
-                );
-              }).toList(),
-              onChanged: (val) {
-                setState(() {
-                  _selectedStudent = val;
-                });
-              },
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 180,
+            Container(
+              height: 175,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: const Color(0xFF334155),
+                  width: 1.5,
+                ),
+              ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 child: Stack(
                   children: [
                     MobileScanner(
@@ -190,11 +221,39 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
                     ),
                     Center(
                       child: Container(
-                        width: 130,
-                        height: 130,
+                        width: 125,
+                        height: 125,
                         decoration: BoxDecoration(
-                          border: Border.all(color: Colors.green, width: 3),
-                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.white70,
+                            width: 2.5,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 10,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black87,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'Align QR code inside frame',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -202,35 +261,33 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _isSaving
-                        ? null
-                        : () => _markAttendance("Present"),
-                    icon: const Icon(Icons.check_circle, size: 18),
+                  child: FilledButton.icon(
+                    onPressed:
+                        _isSaving ? null : () => _markAttendance("Present"),
+                    icon: const Icon(Icons.check_circle_outline, size: 18),
                     label: const Text('Simulate Present'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF15803D),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _isSaving
-                        ? null
-                        : () => _markAttendance("Absent"),
-                    icon: const Icon(Icons.cancel, size: 18),
+                  child: FilledButton.icon(
+                    onPressed:
+                        _isSaving ? null : () => _markAttendance("Absent"),
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
                     label: const Text('Mark Absent'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red.shade700,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFB91C1C),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                     ),
                   ),
                 ),
@@ -240,63 +297,93 @@ class _StudentScannerScreenState extends State<StudentScannerScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Real-Time Attendance Feed',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                Chip(
-                  label: Text(
-                    '$presentCount / ${dummyStudents.length} Present',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF0F172A),
                   ),
-                  backgroundColor: Colors.blue.shade50,
-                  labelStyle: TextStyle(
-                    color: Colors.blue.shade800,
-                    fontWeight: FontWeight.bold,
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E293B),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$presentCount / ${dummyStudents.length} Present',
+                    style: textTheme.labelMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
             ),
-            const Divider(),
+            const SizedBox(height: 8),
             Expanded(
               child: AppStateData.liveAttendanceList.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
-                        'No attendance logs yet. Use the buttons above to test!',
+                        'No attendance logs yet. Use the buttons above to test.',
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: const Color(0xFF475569),
+                        ),
                       ),
                     )
                   : ListView.builder(
                       itemCount: AppStateData.liveAttendanceList.length,
                       itemBuilder: (context, index) {
                         final record = AppStateData.liveAttendanceList[index];
+                        final badgeColor = _statusColor(record.status);
                         final isPresent = record.status == "Present";
+
                         return Card(
-                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          margin: const EdgeInsets.symmetric(vertical: 5),
                           child: ListTile(
                             leading: CircleAvatar(
-                              backgroundColor: isPresent
-                                  ? Colors.green.shade100
-                                  : Colors.red.shade100,
+                              backgroundColor: badgeColor,
                               child: Icon(
-                                isPresent ? Icons.check : Icons.close,
-                                color: isPresent ? Colors.green : Colors.red,
+                                isPresent
+                                    ? Icons.check_rounded
+                                    : record.status == "Late"
+                                        ? Icons.schedule_rounded
+                                        : Icons.close_rounded,
+                                color: Colors.white,
                                 size: 18,
                               ),
                             ),
                             title: Text(
                               record.studentName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
+                              style: textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF0F172A),
                               ),
                             ),
                             subtitle: Text(
-                              'ID: ${record.studentId} • ${record.scannedAt}',
+                              '${record.studentId} • ${record.scannedAt}',
+                              style: textTheme.bodySmall?.copyWith(
+                                color: const Color(0xFF475569),
+                              ),
                             ),
-                            trailing: Text(
-                              record.status,
-                              style: TextStyle(
-                                color: isPresent ? Colors.green : Colors.red,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                            trailing: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: badgeColor,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                record.status,
+                                style: textTheme.labelMedium?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
